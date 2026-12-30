@@ -3,10 +3,52 @@ require('dotenv').config();
 
 const connectionString = process.env.DATABASE_URL;
 
-const isLocal =
-  connectionString &&
-  (connectionString.includes('localhost') ||
-    connectionString.includes('127.0.0.1'));
+const isHosted =
+  process.env.VERCEL === '1' ||
+  Boolean(
+    process.env.RENDER ||
+      process.env.RAILWAY_ENVIRONMENT ||
+      process.env.FLY_APP_NAME ||
+      process.env.DYNO ||
+      process.env.K_SERVICE ||
+      process.env.WEBSITE_INSTANCE_ID ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+const isProduction = process.env.NODE_ENV === 'production' || isHosted;
+
+function isLoopback(host) {
+  const normalizedHost = String(host).toLowerCase().replace(/^\[|\]$/g, '');
+  return (
+    normalizedHost === 'localhost' ||
+    normalizedHost === '::1' ||
+    /^127(?:\.\d{1,3}){3}$/.test(normalizedHost)
+  );
+}
+
+let databaseHost = process.env.DB_HOST;
+
+if (connectionString) {
+  let parsedConnectionString;
+  try {
+    parsedConnectionString = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL bukan URL PostgreSQL yang valid.');
+  }
+
+  if (!['postgres:', 'postgresql:'].includes(parsedConnectionString.protocol)) {
+    throw new Error('DATABASE_URL harus menggunakan protokol PostgreSQL.');
+  }
+
+  databaseHost = parsedConnectionString.hostname;
+}
+
+const isLocal = isLoopback(databaseHost);
+
+if (isProduction && isLocal) {
+  throw new Error(
+    'Database production mengarah ke localhost. Atur DATABASE_URL atau DB_HOST ke alamat PostgreSQL eksternal pada Environment Variables platform hosting, lalu deploy ulang.'
+  );
+}
 
 const ssl =
   process.env.DB_SSL === 'false'
