@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Kecamatan Kalimanah — Purbalingga</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <style>
+    :root {
+      --primary: #14532d;
+      --primary-light: #166534;
+      --accent: #22c55e;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --header-h: 58px;
+      --sidebar-w: 310px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    /* Header */
+    #header {
+      height: var(--header-h);
+      padding: 0 16px;
+      background: linear-gradient(135deg, #14532d 0%, #166534 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+      position: relative;
+      z-index: 1000;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.16);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: #dcfce7;
+      line-height: 1.2;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 250px;
+    }
+
+    .search-wrap input {
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .search-wrap input::placeholder { color: #bbf7d0; }
+    .search-wrap input:focus {
+      background: #fff;
+      color: var(--text);
+      border-color: #fff;
+    }
+    .search-wrap input:focus::placeholder { color: var(--muted); }
+
+    #searchResults {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+      max-height: 280px;
+      overflow-y: auto;
+      display: none;
+      z-index: 1200;
+      border: 1px solid var(--border);
+    }
+
+    .search-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: #f0fdf4; }
+    .search-item-layer {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .btn-icon {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-icon:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* Layout */
+    #app {
+      display: flex;
+      height: calc(100vh - var(--header-h));
+      position: relative;
+    }
+
+    /* Sidebar */
+    #sidebar {
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      flex-shrink: 0;
+      z-index: 900;
+      transition: margin-left 0.2s ease;
+    }
+
+    #sidebar.collapsed {
+      margin-left: calc(var(--sidebar-w) * -1);
+    }
+
+    .sidebar-section {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: #f0fdf4;
+      border: 1px solid #dcfce7;
+      border-radius: 8px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stat-lbl {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .village-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .chip:hover {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: var(--primary);
+    }
+
+    .basemap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .basemap-btn {
+      font-size: 11px;
+      padding: 6px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .basemap-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .group-block {
+      margin-bottom: 10px;
+    }
+    .group-block:last-child { margin-bottom: 0; }
+
+    .group-header {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 4px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .group-actions button {
+      font-size: 10.5px;
+      color: var(--primary-light);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0 3px;
+    }
+    .group-actions button:hover { text-decoration: underline; }
+
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12.5px;
+      user-select: none;
+    }
+    .layer-item:hover { background: #f8fafc; }
+
+    .layer-item input[type="checkbox"] {
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .swatch.polygon {
+      border-radius: 3px;
+      border: 2px solid;
+    }
+    .swatch.line {
+      height: 4px;
+      border-radius: 2px;
+    }
+    .swatch.point {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    }
+    .swatch.point svg {
+      width: 13px;
+      height: 13px;
+      display: block;
+    }
+
+    /* QGIS-style point marker symbols */
+    .qgis-marker-wrap {
+      background: transparent;
+      border: none;
+    }
+    .qgis-pin {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .qgis-pin::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #ffffff;
+      filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+    }
+    .qgis-pin svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+    .qgis-marker-wrap:hover .qgis-pin {
+      transform: translateY(-2px) scale(1.12);
+      box-shadow: 0 5px 12px rgba(15, 23, 42, 0.42);
+    }
+
+    /* Small sub-legend under multi-symbol point layers */
+    .sub-legend {
+      margin: 2px 0 4px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .sub-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sub-legend-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+    .sub-legend-dot svg {
+      width: 10px;
+      height: 10px;
+      display: block;
+    }
+
+    .popup-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .popup-symbol {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .popup-symbol svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    .layer-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .layer-count {
+      font-size: 10.5px;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .layer-status {
+      font-size: 10px;
+      color: #dc2626;
+    }
+
+    /* Map area */
+    #mapWrap {
+      flex: 1;
+      position: relative;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    #statusBanner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      z-index: 950;
+      display: none;
+      max-width: 90%;
+    }
+
+    #loadingPill {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.86);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      z-index: 950;
+      display: none;
+    }
+
+    /* Popup */
+    .popup-header {
+      margin-bottom: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .popup-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--primary);
+      background: #dcfce7;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    .popup-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .popup-table {
+      border-collapse: collapse;
+      font-size: 11.5px;
+      width: 100%;
+      max-width: 260px;
+    }
+    .popup-table th {
+      text-align: left;
+      padding: 3px 8px 3px 0;
+      color: var(--muted);
+      font-weight: 600;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    .popup-table td {
+      padding: 3px 0;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .search-wrap { width: 150px; }
+      .brand-text p { display: none; }
+      #sidebar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        box-shadow: 4px 0 20px rgba(0,0,0,0.18);
+      }
+      #sidebar.collapsed { margin-left: calc(var(--sidebar-w) * -1); }
+    }
+  </style>
+</head>
+<body>
+  <header id="header">
+    <div class="brand">
+      <button class="btn-icon" id="toggleSidebar" title="Buka/tutup panel layer" aria-label="Panel layer">
+        ☰
+      </button>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 20l-5.447-2.724A1 1 0 0 1 3 16.382V5.618a1 1 0 0 1 1.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0 0 21 18.382V7.618a1 1 0 0 0-.553-.894L15 4m0 13V4m0 0L9 7"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>WebGIS Kecamatan Kalimanah</h1>
+        <p>Kabupaten Purbalingga, Jawa Tengah</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="search-wrap">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Cari nama desa, jalan, fasilitas..."
+          autocomplete="off"
+        />
+        <div id="searchResults"></div>
+      </div>
+      <button class="btn-icon" id="btnResetView" title="Zoom ke semua wilayah">
+        ⌂ Reset
+      </button>
+    </div>
+  </header>
+
+  <div id="app">
+    <aside id="sidebar">
+      <div class="sidebar-section">
+        <div class="section-title">Ringkasan Data</div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="statLayers">-</div>
+            <div class="stat-lbl">Layer</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statActive">-</div>
+            <div class="stat-lbl">Aktif</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="statFeatures">-</div>
+            <div class="stat-lbl">Fitur Dimuat</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">Fokus Wilayah</div>
+        <div class="village-chips" id="villageChips">
+          <button class="chip" data-key="kalikabong">Kalikabong</button>
+          <button class="chip" data-key="grecol">Grecol</button>
+          <button class="chip" data-key="karangmanyar">Karangmanyar</button>
+          <button class="chip" data-key="karangpetir">Karangpetir</button>
+          <button class="chip" data-key="mewek">Mewek</button>
+          <button class="chip" data-key="kecamatan_kalimanah">Semua Desa</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">Peta Dasar (Basemap)</div>
+        <div class="basemap-grid">
+          <button class="basemap-btn active" data-basemap="osm">OSM</button>
+          <button class="basemap-btn" data-basemap="satelit">Satelit</button>
+          <button class="basemap-btn" data-basemap="light">Terang</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section" style="flex: 1;">
+        <div class="section-title">Daftar Layer PostGIS</div>
+        <div id="layerList">
+          <div style="font-size: 12px; color: #64748b;">Memuat daftar layer...</div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="mapWrap">
+      <div id="map"></div>
+      <div id="statusBanner"></div>
+      <div id="loadingPill">Memuat layer...</div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map', {
+      preferCanvas: true,
+      center: [-7.408, 109.357],
+      zoom: 14,
+    });
+
+    // Basemaps
+    const basemaps = {
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors',
+      }),
+      satelit: L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 19,
+          attribution: 'Tiles &copy; Esri',
+        }
+      ),
+      light: L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+        {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+        }
+      ),
+    };
+    let currentBasemap = basemaps.osm.addTo(map);
+
+    // State
+    let layerMetaList = [];
+    const layerMetaMap = new Map();
+    const loadedLayers = new Map(); // key -> L.GeoJSON
+    const activeKeys = new Set();
+    const searchIndex = []; // { name, layerLabel, layer, latlng, bounds }
+    let pendingLoads = 0;
+
+    const HIDDEN_PROPS = new Set([
+      'gid', 'id', 'fid', 'geom', 'version', 'theme', 'type', 'sources',
+      'connectors', 'road_flags', 'rail_flags', 'width_rules', 'level_rules',
+      'access_restrictions', 'speed_limits', 'prohibited_transitions',
+      'routes', 'destinations', 'names.rules', 'names.rule', 'names.common',
+      'names.comm', 'subclass_rules', 'operating_', 'brand.wiki',
+      'brand.na_1', 'brand.na_2', 'taxonomy.h', 'taxonomy.a', 'confidence',
+      'has_parts', 'is_undergr', 'min_height', 'min_floor', 'num_floo_1',
+    ]);
+
+    const PROP_LABELS = {
+      'nama': 'Nama',
+      'nama jalan': 'Nama Jalan',
+      'names.primary': 'Nama',
+      'names.prim': 'Nama',
+      'kel_desa': 'Desa/Kelurahan',
+      'kecamata': 'Kecamatan',
+      'kab_kota': 'Kabupaten/Kota',
+      'provinsi': 'Provinsi',
+      'label': 'Label Lengkap',
+      'lj': 'Lebar Jalan (m)',
+      'lb': 'Luas Bangunan (m²)',
+      'luas': 'Luas (m²)',
+      'jenis': 'Jenis',
+      'jk': 'Jenis Kelamin / Ket.',
+      'basic_cate': 'Kategori',
+      'addresses': 'Alamat',
+      'phones': 'Telepon',
+      'websites': 'Website',
+      'emails': 'Email',
+      'class': 'Kelas',
+      'subtype': 'Subtipe',
+      'height': 'Tinggi',
+      'num_floors': 'Jumlah Lantai',
+      'long': 'Longitude',
+      'latitute': 'Latitude',
+    };
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatValue(key, raw) {
+      if (raw === null || raw === undefined || raw === '') return null;
+      let val = raw;
+      if (key === 'addresses' && typeof val === 'string' && val.startsWith('[')) {
+        try {
+          const arr = JSON.parse(val);
+          if (Array.isArray(arr) && arr[0]) {
+            const a = arr[0];
+            val = [a.freeform, a.locality, a.postcode].filter(Boolean).join(', ');
+          }
+        } catch (_) {}
+      }
+      if (typeof val === 'object') {
+        val = JSON.stringify(val);
+      }
+      return String(val).trim() || null;
+    }
+
+    function getFeatureTitle(props = {}, fallback = 'Fitur') {
+      const candidates = [
+        props['nama'],
+        props['nama jalan'],
+        props['names.primary'],
+        props['names.prim'],
+        props['kel_desa'],
+        props['ori_name'],
+        props['basic_cate'],
+        props['class'],
+      ];
+      for (const c of candidates) {
+        if (c !== null && c !== undefined && String(c).trim() !== '') {
+          return String(c).trim();
+        }
+      }
+      return fallback;
+    }
+
+    // Kumpulan simbol SVG bergaya QGIS (outline & glyph tajam di semua zoom)
+    const ICON_SVGS = {
+      government: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-3v7h-2.5v-7h-3v7H8v-7H5z"/></svg>`,
+      hospital: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>`,
+      pharmacy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="M8.5 8.5l7 7"/></svg>`,
+      school: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zm0 13.7L5 12.9V17c0 2.2 3.13 4 7 4s7-1.8 7-4v-4.1l-7 3.8z"/></svg>`,
+      mosque: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.2 1.2 0 0 1 1 1.8C16.2 5 18 7.6 18 10h-2V9c0-2.1-1.6-3.9-4-4.6C9.6 5.1 8 6.9 8 9v1H6c0-2.4 1.8-5 5-6.2A1.2 1.2 0 0 1 12 2zM4 11h16v10h-5v-4a3 3 0 0 0-6 0v4H4V11zm-2 9h2v1H2v-1zm18 0h2v1h-2v-1z"/></svg>`,
+      church: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2h-2v3H8v2h3v2.4L5 13v9h5v-4a2 2 0 0 1 4 0v4h5v-9l-6-3.6V7h3V5h-3V2z"/></svg>`,
+      police: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 6.5l1.2 2.43 2.68.39-1.94 1.89.46 2.67L12 14.62l-2.4 1.26.46-2.67-1.94-1.89 2.68-.39L12 8.5z"/></svg>`,
+      fire: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.5 3.5-2 5.5-2 8.5a2 2 0 0 0 4 0c0-1 .5-2 1-2.5 2 2 3 4.3 3 7a6 6 0 1 1-12 0c0-4 3-7 6-13z"/></svg>`,
+      shield: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 15l-4-4 1.41-1.41L12 14.17l4.59-4.58L18 11l-6 6z"/></svg>`,
+      emergency: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>`,
+      sport: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="12 7 15.5 9.5 14.2 13.5 9.8 13.5 8.5 9.5 12 7" fill="currentColor"/><path d="M12 3v4M20.5 9.5l-5 0M17.5 19l-3.3-5.5M6.5 19l3.3-5.5M3.5 9.5l5 0"/></svg>`,
+      bus: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 16c0 .88.39 1.67 1 2.22V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4S4 2.5 4 6v10zm3.5 1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM18 11H6V6h12v5z"/></svg>`,
+      cinema: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4zm-8 12v-5l4.5 2.5L10 16z"/></svg>`,
+      monument: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9 6v10h6V6l-3-4zM6 18v2h12v-2H6zm-2 3v1h16v-1H4z"/></svg>`,
+      fountain: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5s5.5 6.3 5.5 10.2a5.5 5.5 0 1 1-11 0C6.5 8.8 12 2.5 12 2.5zM5 20h14v2H5v-2z"/></svg>`,
+      shop: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16l1.5 5a3 3 0 0 1-2.85 3.9 2.9 2.9 0 0 1-2.25-1.1 2.9 2.9 0 0 1-4.8 0 2.9 2.9 0 0 1-4.8 0A2.9 2.9 0 0 1 4.55 12.9 3 3 0 0 1 2.5 9L4 4zm1 10h14v6H5v-6zm4 2v4h3v-4H9z"/></svg>`,
+      food: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>`,
+      car: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.6 0-1.2.4-1.4 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.1-6zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11H5z"/></svg>`,
+      factory: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 22V10l6 3V10l6 3V10l8 4v8H2zm16-14V3h3v5h-3zM6 17v2h2v-2H6zm5 0v2h2v-2h-2zm5 0v2h2v-2h-2z"/></svg>`,
+      cemetery: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a6 6 0 0 0-6 6v9H4v3h16v-3h-2V9a6 6 0 0 0-6-6zm1 6v2h2v2h-2v3h-2v-3H9v-2h2V9h2z"/></svg>`,
+      home: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 12h3v8h6v-5h2v5h6v-8h3L12 3z"/></svg>`,
+      farm: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22V12m0 0C12 7 7 4 3 4c0 5 3 8 9 8zm0 0c0-5 5-8 9-8 0 5-3 8-9 8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+      music: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>`,
+      computer: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v10a2 2 0 0 0 2 2h6v2H7v2h10v-2h-3v-2h6a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 12H4V6h16v10z"/></svg>`,
+      pin: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>`,
+    };
+
+    const SUB_LEGENDS = {
+      kesehatan: [
+        { icon: 'hospital', color: '#e11d48', label: 'RS' },
+        { icon: 'pharmacy', color: '#0d9488', label: 'Apotek' },
+      ],
+      pelayanan_umum: [
+        { icon: 'police', color: '#1d4ed8', label: 'Polisi/SATPAS' },
+        { icon: 'fire', color: '#dc2626', label: 'Damkar' },
+        { icon: 'emergency', color: '#ea580c', label: 'BPBD/PM' },
+        { icon: 'shield', color: '#0e7490', label: 'BNN' },
+      ],
+      tugu: [
+        { icon: 'monument', color: '#b45309', label: 'Patung/Tugu' },
+        { icon: 'fountain', color: '#0284c7', label: 'Pancuran' },
+      ],
+    };
+
+    function getIconSvg(name) {
+      return ICON_SVGS[name] || ICON_SVGS.pin;
+    }
+
+    // Menentukan simbol & warna spesifik per fitur (seperti Categorized/Rule-based symbology di QGIS)
+    function resolvePointSymbol(feature, meta) {
+      const props = feature.properties || {};
+      const nama = String(props['nama'] || props['names.prim'] || '').toLowerCase();
+      const jenis = String(props['jenis'] || '').toLowerCase();
+      const cate = String(props['basic_cate'] || '').toLowerCase();
+
+      let icon = meta.icon || 'pin';
+      let color = meta.color || '#14532d';
+
+      if (meta.key === 'pelayanan_umum') {
+        if (jenis.includes('damkar') || nama.includes('pemadam')) {
+          icon = 'fire'; color = '#dc2626';
+        } else if (jenis.includes('polisi') || nama.includes('polisi') || nama.includes('polres') || nama.includes('satpas') || nama.includes('satgas')) {
+          icon = 'police'; color = '#1d4ed8';
+        } else if (jenis === 'pm' || nama.includes('bpbd')) {
+          icon = 'emergency'; color = '#ea580c';
+        } else if (jenis.includes('bnn') || nama.includes('bnn')) {
+          icon = 'shield'; color = '#0e7490';
+        }
+      } else if (meta.key === 'kesehatan') {
+        if (nama.includes('apotek') || nama.includes('kimia farma') || nama.includes('farmasi')) {
+          icon = 'pharmacy'; color = '#0d9488';
+        }
+      } else if (meta.key === 'pemerintahan') {
+        if (nama.includes('mushola') || nama.includes('masjid')) {
+          icon = 'mosque'; color = '#15803d';
+        }
+      } else if (meta.key === 'tugu') {
+        if (nama.includes('pancuran') || nama.includes('air')) {
+          icon = 'fountain'; color = '#0284c7';
+        }
+      } else if (meta.key === 'perbelanjaan') {
+        if (nama.includes('warung')) {
+          icon = 'food'; color = '#d97706';
+        }
+      } else if (meta.key === 'point_grecol' || meta.key === 'point_mewek') {
+        if (nama.includes('masjid') || nama.includes('mushola')) {
+          icon = 'mosque'; color = '#15803d';
+        } else if (cate.includes('christian') || cate.includes('church')) {
+          icon = 'church'; color = '#7c3aed';
+        } else if (cate.includes('manufacturer')) {
+          icon = 'factory'; color = '#334155';
+        } else if (cate.includes('restaurant') || cate.includes('food') || nama.includes('warung') || nama.includes('catering')) {
+          icon = 'food'; color = '#d97706';
+        } else if (cate.includes('automotive') || cate.includes('vehicle') || nama.includes('motor') || nama.includes('muffler') || nama.includes('knalpot')) {
+          icon = 'car'; color = '#475569';
+        } else if (cate.includes('travel') || cate.includes('transport')) {
+          icon = 'bus'; color = '#4338ca';
+        } else if (cate.includes('government')) {
+          icon = 'government'; color = '#b91c1c';
+        } else if (cate.includes('farm')) {
+          icon = 'farm'; color = '#65a30d';
+        } else if (cate.includes('music')) {
+          icon = 'music'; color = '#9333ea';
+        } else if (cate.includes('electronics') || cate.includes('technical') || nama.includes('komputer') || nama.includes('computer')) {
+          icon = 'computer'; color = '#0284c7';
+        } else if (cate.includes('store') || cate.includes('shopping') || nama.includes('toko') || nama.includes('shop')) {
+          icon = 'shop'; color = '#ea580c';
+        }
+      }
+
+      return { icon, color };
+    }
+
+    function createPointDivIcon(symbol) {
+      return L.divIcon({
+        className: 'qgis-marker-wrap',
+        iconSize: [28, 34],
+        iconAnchor: [14, 34],
+        popupAnchor: [0, -32],
+        tooltipAnchor: [14, -18],
+        html: `<div class="qgis-pin" style="background:${symbol.color};">${getIconSvg(symbol.icon)}</div>`,
+      });
+    }
+
+    function bindFeatureInteractions(feature, layer, meta) {
+      const props = feature.properties || {};
+      const title = getFeatureTitle(props, meta.label);
+      const sym = meta.geomType === 'point' ? resolvePointSymbol(feature, meta) : null;
+
+      const rows = Object.entries(props)
+        .filter(([k]) => !HIDDEN_PROPS.has(k))
+        .map(([k, v]) => [PROP_LABELS[k] || k, formatValue(k, v)])
+        .filter(([, v]) => v !== null)
+        .slice(0, 14)
+        .map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`)
+        .join('');
+
+      const badgeHtml = sym
+        ? `<div class="popup-badge-row">
+             <span class="popup-symbol" style="background:${sym.color};">${getIconSvg(sym.icon)}</span>
+             <span class="popup-badge">${escapeHtml(meta.label)}</span>
+           </div>`
+        : `<span class="popup-badge">${escapeHtml(meta.label)}</span>`;
+
+      layer.bindPopup(`
+        <div class="popup-header">
+          ${badgeHtml}
+          <div class="popup-title">${escapeHtml(title)}</div>
+        </div>
+        <table class="popup-table">
+          ${rows || '<tr><td>Tidak ada atribut tambahan</td></tr>'}
+        </table>
+      `);
+
+      if (meta.geomType === 'point' || meta.village || meta.key === 'kecamatan_kalimanah') {
+        layer.bindTooltip(escapeHtml(title), { sticky: meta.geomType !== 'point' });
+      }
+
+      if (title && title !== meta.label) {
+        const entry = {
+          name: title,
+          layerLabel: meta.label,
+          layer,
+          latlng: typeof layer.getLatLng === 'function' ? layer.getLatLng() : null,
+          bounds: typeof layer.getBounds === 'function' ? layer.getBounds() : null,
+        };
+        searchIndex.push(entry);
+      }
+    }
+
+    function showBanner(msg) {
+      const el = document.getElementById('statusBanner');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function hideBanner() {
+      document.getElementById('statusBanner').style.display = 'none';
+    }
+
+    function setLoading(delta) {
+      pendingLoads = Math.max(0, pendingLoads + delta);
+      const pill = document.getElementById('loadingPill');
+      pill.style.display = pendingLoads > 0 ? 'block' : 'none';
+      if (pendingLoads > 0) {
+        pill.textContent = `Memuat ${pendingLoads} layer...`;
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('statLayers').textContent = layerMetaList.length;
+      document.getElementById('statActive').textContent = activeKeys.size;
+      let total = 0;
+      activeKeys.forEach((k) => {
+        const m = layerMetaMap.get(k);
+        if (m) total += m.count;
+      });
+      document.getElementById('statFeatures').textContent = total.toLocaleString('id-ID');
+    }
+
+    async function ensureLayerLoaded(key) {
+      if (loadedLayers.has(key)) return loadedLayers.get(key);
+      const meta = layerMetaMap.get(key);
+      if (!meta) return null;
+
+      setLoading(1);
+      try {
+        const res = await fetch(`/api/layers/${encodeURIComponent(key)}`);
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP ${res.status}`);
+        }
+        const geojson = await res.json();
+
+        const geoLayer = L.geoJSON(geojson, {
+          style: () => {
+            if (meta.geomType === 'line') {
+              return { color: meta.color, weight: meta.weight || 2.5, opacity: 0.9 };
+            }
+            return {
+              color: meta.color,
+              weight: meta.weight || 1.5,
+              fillColor: meta.color,
+              fillOpacity: meta.fillOpacity ?? 0.15,
+              dashArray: meta.dashArray || null,
+            };
+          },
+          pointToLayer: (feature, latlng) => {
+            const symbol = resolvePointSymbol(feature, meta);
+            return L.marker(latlng, {
+              icon: createPointDivIcon(symbol),
+              zIndexOffset: 200,
+            });
+          },
+          onEachFeature: (feature, layer) => bindFeatureInteractions(feature, layer, meta),
+        });
+
+        loadedLayers.set(key, geoLayer);
+        return geoLayer;
+      } catch (err) {
+        console.error(`Gagal memuat layer ${meta.label}:`, err);
+        const badge = document.querySelector(`[data-status="${key}"]`);
+        if (badge) badge.textContent = 'Error';
+        showBanner(`Gagal memuat layer "${meta.label}": ${err.message}`);
+        return null;
+      } finally {
+        setLoading(-1);
+      }
+    }
+
+    async function setLayerVisible(key, visible, fit = false) {
+      const cb = document.querySelector(`input[data-layer="${key}"]`);
+      if (cb) cb.checked = visible;
+
+      if (visible) {
+        const layer = await ensureLayerLoaded(key);
+        if (!layer) {
+          if (cb) cb.checked = false;
+          return;
+        }
+        if (!map.hasLayer(layer)) {
+          layer.addTo(map);
+          if (layerMetaMap.get(key)?.geomType === 'line') {
+            layer.bringToFront();
+          } else if (layerMetaMap.get(key)?.key === 'kecamatan_kalimanah') {
+            layer.bringToBack();
+          }
+        }
+        activeKeys.add(key);
+        if (fit && layer.getBounds && layer.getBounds().isValid()) {
+          map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+        }
+      } else {
+        const layer = loadedLayers.get(key);
+        if (layer && map.hasLayer(layer)) {
+          map.removeLayer(layer);
+        }
+        activeKeys.delete(key);
+      }
+      updateStats();
+    }
+
+    function renderSidebar(layers) {
+      const container = document.getElementById('layerList');
+      const groups = new Map();
+      for (const l of layers) {
+        if (!groups.has(l.group)) groups.set(l.group, []);
+        groups.get(l.group).push(l);
+      }
+
+      container.innerHTML = '';
+      for (const [groupName, items] of groups.entries()) {
+        const block = document.createElement('div');
+        block.className = 'group-block';
+
+        const header = document.createElement('div');
+        header.className = 'group-header';
+        header.innerHTML = `
+          <span>${escapeHtml(groupName)}</span>
+          <span class="group-actions">
+            <button type="button" data-group-all="${escapeHtml(groupName)}">Semua</button>
+            <button type="button" data-group-none="${escapeHtml(groupName)}">Tutup</button>
+          </span>
+        `;
+        block.appendChild(header);
+
+        for (const item of items) {
+          const row = document.createElement('label');
+          row.className = 'layer-item';
+          const swatchStyle =
+            item.geomType === 'line'
+              ? `background:${item.color};`
+              : item.geomType === 'point'
+                ? `background:${item.color};`
+                : `border-color:${item.color};background:${item.color}33;`;
+
+          const swatchInner = item.geomType === 'point' ? getIconSvg(item.icon || 'pin') : '';
+
+          row.innerHTML = `
+            <input type="checkbox" data-layer="${escapeHtml(item.key)}" ${item.defaultOn ? 'checked' : ''} />
+            <span class="swatch ${item.geomType}" style="${swatchStyle}">${swatchInner}</span>
+            <span class="layer-label" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span>
+            <span class="layer-status" data-status="${escapeHtml(item.key)}"></span>
+            <span class="layer-count">${item.count.toLocaleString('id-ID')}</span>
+          `;
+
+          row.querySelector('input').addEventListener('change', (e) => {
+            setLayerVisible(item.key, e.target.checked);
+          });
+
+          block.appendChild(row);
+
+          if (SUB_LEGENDS[item.key]) {
+            const sub = document.createElement('div');
+            sub.className = 'sub-legend';
+            sub.innerHTML = SUB_LEGENDS[item.key]
+              .map(
+                (s) => `<span class="sub-legend-item">
+                  <span class="sub-legend-dot" style="background:${s.color};">${getIconSvg(s.icon)}</span>
+                  ${escapeHtml(s.label)}
+                </span>`
+              )
+              .join('');
+            block.appendChild(sub);
+          }
+        }
+
+        header.querySelector('[data-group-all]').addEventListener('click', () => {
+          items.forEach((it) => setLayerVisible(it.key, true));
+        });
+        header.querySelector('[data-group-none]').addEventListener('click', () => {
+          items.forEach((it) => setLayerVisible(it.key, false));
+        });
+
+        container.appendChild(block);
+      }
+    }
+
+    // Search
+    const searchInput = document.getElementById('searchInput');
+    const searchResults = document.getElementById('searchResults');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (q.length < 2) {
+        searchResults.style.display = 'none';
+        return;
+      }
+      const matches = searchIndex
+        .filter((e) => e.name.toLowerCase().includes(q))
+        .slice(0, 12);
+
+      if (!matches.length) {
+        searchResults.innerHTML = '<div class="search-item" style="color:#64748b;">Tidak ditemukan di layer aktif</div>';
+      } else {
+        searchResults.innerHTML = matches
+          .map(
+            (m, i) => `
+              <div class="search-item" data-idx="${i}">
+                <span>${escapeHtml(m.name)}</span>
+                <span class="search-item-layer">${escapeHtml(m.layerLabel)}</span>
+              </div>
+            `
+          )
+          .join('');
+        searchResults.querySelectorAll('[data-idx]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const item = matches[Number(el.dataset.idx)];
+            if (item.latlng) {
+              map.setView(item.latlng, 17);
+            } else if (item.bounds && item.bounds.isValid()) {
+              map.fitBounds(item.bounds, { maxZoom: 17, padding: [24, 24] });
+            }
+            item.layer.openPopup();
+            searchResults.style.display = 'none';
+          });
+        });
+      }
+      searchResults.style.display = 'block';
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) {
+        searchResults.style.display = 'none';
+      }
+    });
+
+    // Basemap buttons
+    document.querySelectorAll('.basemap-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.basemap;
+        if (!basemaps[name]) return;
+        map.removeLayer(currentBasemap);
+        currentBasemap = basemaps[name].addTo(map);
+        document.querySelectorAll('.basemap-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    // Village quick focus
+    document.querySelectorAll('#villageChips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        setLayerVisible(chip.dataset.key, true, true);
+      });
+    });
+
+    // Reset view
+    document.getElementById('btnResetView').addEventListener('click', async () => {
+      const layer = await ensureLayerLoaded('kecamatan_kalimanah');
+      if (layer && layer.getBounds().isValid()) {
+        map.fitBounds(layer.getBounds(), { padding: [20, 20] });
+      }
+    });
+
+    // Sidebar toggle
+    document.getElementById('toggleSidebar').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('collapsed');
+      setTimeout(() => map.invalidateSize(), 220);
+    });
+
+    // Init
+    async function init() {
+      try {
+        hideBanner();
+        const res = await fetch('/api/layers');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        layerMetaList = await res.json();
+        layerMetaList.forEach((m) => layerMetaMap.set(m.key, m));
+
+        renderSidebar(layerMetaList);
+        updateStats();
+
+        const defaults = layerMetaList.filter((l) => l.defaultOn);
+        await Promise.all(defaults.map((l) => setLayerVisible(l.key, true, false)));
+
+        // Focus initial map on the 5 active villages
+        const groupBounds = L.latLngBounds();
+        ['kalikabong', 'grecol', 'karangmanyar', 'karangpetir', 'mewek'].forEach((k) => {
+          const ly = loadedLayers.get(k);
+          if (ly && ly.getBounds().isValid()) groupBounds.extend(ly.getBounds());
+        });
+        if (groupBounds.isValid()) {
+          map.fitBounds(groupBounds, { padding: [24, 24] });
+        }
+      } catch (err) {
+        console.error('Gagal inisialisasi WebGIS:', err);
+        showBanner('Tidak dapat terhubung ke server/database PostGIS. Pastikan `npm start` berjalan dan PostgreSQL aktif.');
+        document.getElementById('layerList').innerHTML =
+          '<div style="font-size:12px;color:#dc2626;">Gagal memuat daftar layer dari backend.</div>';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
