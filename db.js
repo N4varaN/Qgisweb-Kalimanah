@@ -1,13 +1,30 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
-const ssl = process.env.DB_SSL === 'true' ? true : undefined;
 const connectionString = process.env.DATABASE_URL;
+
+const isLocal =
+  connectionString &&
+  (connectionString.includes('localhost') ||
+    connectionString.includes('127.0.0.1'));
+
+const ssl =
+  process.env.DB_SSL === 'false'
+    ? false
+    : connectionString && !isLocal
+      ? { rejectUnauthorized: false }
+      : process.env.DB_SSL === 'true'
+        ? { rejectUnauthorized: false }
+        : undefined;
 
 let poolConfig;
 
 if (connectionString) {
-  poolConfig = { connectionString, ssl };
+  poolConfig = {
+    connectionString,
+    ssl,
+    max: 1,
+  };
 } else {
   const requiredVariables = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
   const missingVariables = requiredVariables.filter(
